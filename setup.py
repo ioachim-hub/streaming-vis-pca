@@ -2,8 +2,14 @@ import os
 import sys
 import glob
 import sysconfig
-from distutils.core import setup
+from setuptools import Distribution, setup
 from shutil import which
+
+
+class BinaryDistribution(Distribution):
+    # The wheel holds a prebuilt .so file: tag it for this Python and platform.
+    def has_ext_modules(self):
+        return True
 
 
 def cpp_compiler_check(command_name="c++"):
@@ -12,6 +18,11 @@ Install C++ compiler. For example, for macOS: run "xcode-select --install" in te
 
     if which(command_name) is None:
         sys.exit(err_msg)
+
+
+def run(command):
+    if os.system(command) != 0:
+        sys.exit(f"command failed: {command}")
 
 
 extension_suffix = sysconfig.get_config_var("EXT_SUFFIX")
@@ -51,11 +62,9 @@ if sys.platform.startswith("darwin"):
 elif sys.platform.startswith("linux"):
     cpp_compiler_check()
 
-    print("installing pybind11")
-    os.system("pip3 install pybind11")
     print("building inc_pca")
-    os.system(
-        f"c++ -O3 -Wall -mtune=native -march=native -shared -std=c++11 -I/usr/include/eigen3/ -fPIC `python3 -m pybind11 --includes` inc_pca.cpp inc_pca_wrap.cpp -o inc_pca_cpp{extension_suffix}"
+    run(
+        f"c++ -O3 -Wall -shared -std=c++11 -I/usr/include/eigen3/ -fPIC `{sys.executable} -m pybind11 --includes` inc_pca.cpp inc_pca_wrap.cpp -o inc_pca_cpp{extension_suffix}"
     )
 elif sys.platform.startswith("win"):
     cpp_compiler_check("cl")
@@ -114,8 +123,9 @@ else:
 inc_pca_cpp_so = f"inc_pca_cpp{extension_suffix}"
 
 setup(
-    name="inc-pca",
-    version="0.1",
+    name="inc-pca-aim",
+    version="0.2",
+    distclass=BinaryDistribution,
     packages=[""],
     package_dir={"": "."},
     package_data={"": [inc_pca_cpp_so]},
